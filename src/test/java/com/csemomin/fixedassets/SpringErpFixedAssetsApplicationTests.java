@@ -1,10 +1,18 @@
 package com.csemomin.fixedassets;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -47,5 +55,23 @@ class SpringErpFixedAssetsApplicationTests {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"year\":2026,\"month\":12}"))
 				.andExpect(status().isConflict());
+	}
+
+	@Test
+	void parallelRunsForOneMonthPostOnceAndTheRestConflict() throws Exception {
+		Callable<Integer> request = () -> mockMvc.perform(post("/api/v1/depreciation-runs")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"year\":2027,\"month\":1}"))
+				.andReturn().getResponse().getStatus();
+
+		List<Integer> statuses = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(8)) {
+			for (Future<Integer> answer : pool.invokeAll(Collections.nCopies(8, request))) {
+				statuses.add(answer.get());
+			}
+		}
+		Collections.sort(statuses);
+
+		assertEquals(List.of(201, 409, 409, 409, 409, 409, 409, 409), statuses);
 	}
 }

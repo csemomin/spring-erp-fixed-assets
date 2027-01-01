@@ -13,6 +13,7 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,7 +50,7 @@ public class DepreciationService {
 		}
 
 		YearMonth period = YearMonth.of(request.year(), request.month());
-		DepreciationRun run = runs.save(new DepreciationRun(UUID.randomUUID(), request.year(), request.month(), Instant.now()));
+		DepreciationRun run = claimMonth(request);
 		List<DepreciationLine> posted = new ArrayList<>();
 
 		for (Asset asset : assets.findAllByOrderByCodeAsc()) {
@@ -88,6 +89,16 @@ public class DepreciationService {
 		JournalEntry entry = journals.findByRunId(run.getId())
 				.orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Journal not found"));
 		return toResponse(run, lines.findByRunId(run.getId()), journalLines.findByEntryId(entry.getId()));
+	}
+
+	/** Writes the run at once, so a parallel request for the same month fails here on the unique key. */
+	private DepreciationRun claimMonth(CreateRunRequest request) {
+		try {
+			return runs.saveAndFlush(
+					new DepreciationRun(UUID.randomUUID(), request.year(), request.month(), Instant.now()));
+		} catch (DataIntegrityViolationException ex) {
+			throw new ApiException(HttpStatus.CONFLICT, "This month is already depreciated");
+		}
 	}
 
 	private static int monthIndex(Asset asset, YearMonth period) {

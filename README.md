@@ -94,6 +94,7 @@ docker run --rm -v "$PWD":/app -v /var/run/docker.sock:/var/run/docker.sock -w /
 | Remainder stays in minor units | `remainderIsSpreadOverTheFirstMonths` |
 | Months add up to the depreciable amount | `monthsStayInMinorUnitsAndAddUpToTheDepreciableAmount` |
 | A month posts once and the journal balances | `aMonthPostsOnceAndTheJournalBalances` |
+| Of 8 parallel runs for one month, 1 posts and 7 get 409 | `parallelRunsForOneMonthPostOnceAndTheRestConflict` |
 
 ## Limitations
 
